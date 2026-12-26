@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meme Director — Nhận diện biểu cảm</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --panel-border: #222938;
+      --text: #eef2f7;
+      --muted: #8b96a8;
+      --accent: #00e5a8;
+      --accent-soft: rgba(0, 229, 168, 0.14);
+      --warn: #f5c542;
+      --danger: #ff5c6c;
+      --radius: 18px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(0, 229, 168, 0.08), transparent 60%),
+        radial-gradient(800px 500px at 90% 110%, rgba(99, 102, 241, 0.09), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--panel-border);
+      background: rgba(11, 14, 20, 0.85);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent);
+      transition: background 0.25s, box-shadow 0.25s;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: #171d2a;
+      border: 1px solid var(--panel-border);
+      color: var(--muted);
+    }
+
+    .pill.ok {
+      color: #6ff7cf;
+      border-color: rgba(0, 229, 168, 0.35);
+      background: rgba(0, 229, 168, 0.08);
+    }
+
+    .pill.warn {
+      color: #ffd966;
+      border-color: rgba(245, 197, 66, 0.35);
+      background: rgba(245, 197, 66, 0.08);
+    }
+
+    .pill.error {
+      color: #ff949f;
+      border-color: rgba(255, 92, 108, 0.4);
+      background: rgba(255, 92, 108, 0.08);
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      padding: 18px 22px;
+      min-height: 0;
+    }
+
+    main.swapped .result-panel {
+      order: 2;
+    }
+
+    main.swapped .camera-panel {
+      order: 1;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 400px;
+      transition: border-color 0.25s ease;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: #0d111a;
+      min-height: 300px;
+    }
+
+    /* Result panel */
+    .result-panel[data-emotion="normal"] {
+      --accent: #00e5a8;
+      --accent-soft: rgba(0, 229, 168, 0.14);
+    }
+    .result-panel[data-emotion="smile"] {
+      --accent: #fbbf24;
+      --accent-soft: rgba(251, 191, 36, 0.16);
+    }
+    .result-panel[data-emotion="surprise"] {
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+    }
+    .result-panel[data-emotion="angry"] {
+      --accent: #ff5c6c;
+      --accent-soft: rgba(255, 92, 108, 0.18);
+    }
+
+    .result-panel {
+      border-color: color-mix(in srgb, var(--accent) 32%, var(--panel-border));
+    }
+
+    .meme-frame {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #080b11;
+      border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      box-shadow: 0 0 42px var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .meme-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.2s ease, opacity 0.18s ease;
+    }
+
+    .meme-badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0b0e14;
+      background: var(--accent);
+      transition: background 0.25s;
+    }
+
+    .emotion-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--panel-border);
+      background: rgba(11, 14, 20, 0.4);
+    }
+
+    .emotion-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: #141a26;
+      color: var(--muted);
+      font-size: 0.78rem;
+      transition: border-color 0.2s, background 0.2s, color 0.2s, transform 0.2s;
+    }
+
+    .emotion-chip img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .emotion-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+      font-weight: 600;
+      transform: translateY(-1px);
+    }
+
+    /* Camera panel */
+    .camera-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #080b11;
+      border: 1px solid var(--panel-border);
+    }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .camera-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(8, 11, 17, 0.92);
+      color: var(--muted);
+    }
+
+    .camera-placeholder.hidden {
+      display: none;
+    }
+
+    .camera-placeholder p {
+      max-width: 320px;
+      line-height: 1.5;
+      font-size: 0.9rem;
+    }
+
+    .hint-banner {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 20, 30, 0.82);
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      color: #ffd966;
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+
+    .hint-banner.hidden {
+      display: none;
+    }
+
+    .debug-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--panel-border);
+      background: rgba(11, 14, 20, 0.4);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #b7c3d6;
+    }
+
+    .debug-bar.hidden {
+      display: none;
+    }
+
+    .debug-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .debug-metrics strong {
+      color: #ffd966;
+      font-weight: 600;
+    }
+
+    /* Controls bar */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 22px 16px;
+      border-top: 1px solid var(--panel-border);
+      background: rgba(11, 14, 20, 0.85);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: #171e2c;
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #1f283b;
+      border-color: #36425b;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: #00d49b;
+      color: #081210;
+      border-color: transparent;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #10e6ad;
+    }
+
+    button.toggle-on {
+      border-color: rgba(0, 229, 168, 0.55);
+      background: rgba(0, 229, 168, 0.12);
+      color: #72f7d0;
+    }
+
+    button.danger {
+      border-color: rgba(255, 92, 108, 0.4);
+      color: #ff949f;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: rgba(255, 92, 108, 0.14);
+    }
+
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    button.primary .kbd {
+      background: rgba(0, 0, 0, 0.15);
+      border-color: rgba(0, 0, 0, 0.18);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      padding: 9px 16px;
+      border-radius: 10px;
+      background: #1b2434;
+      border: 1px solid rgba(0, 229, 168, 0.45);
+      color: #72f7d0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      z-index: 20;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      .panel {
+        min-height: 320px;
+      }
+
+      .meme-frame {
+        max-width: 340px;
+      }
+
+      .emotion-chip span {
+        display: none;
+      }
+
+      .emotion-chip {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot" id="brandDot"></div>
+      <div>
+        <h1>Meme Director</h1>
+        <span>Nhận diện biểu cảm real-time</span>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="pill" id="fpsBadge">FPS: --</span>
+      <span class="pill warn" id="calibrationBadge">Chưa hiệu chỉnh</span>
+      <span class="pill" id="statusBadge">Đang kết nối...</span>
+      <button type="button" id="swapBtn" title="Đổi vị trí trái/phải">⇄ Đổi bên</button>
+    </div>
+  </header>
+
+  <main id="splitMain">
+    <!-- BÊN KẾT QUẢ -->
+    <section class="panel result-panel" id="resultPanel" data-emotion="normal">
+      <div class="panel-header">
+        <div class="panel-title">Kết quả Meme</div>
+        <span class="meme-badge" id="emotionBadge">Bình thường</span>
+      </div>
+      <div class="stage">
+        <div class="meme-frame">
+          <img id="memeImg" src="/memes/normal.jpg" alt="Meme kết quả" />
+        </div>
+      </div>
+      <div class="emotion-strip" id="emotionStrip">
+        <div class="emotion-chip active" data-key="normal">
+          <img src="/memes/normal.jpg" alt="normal" />
+          <span>Bình thường</span>
+        </div>
+        <div class="emotion-chip" data-key="smile">
+          <img src="/memes/smile.jpg" alt="smile" />
+          <span>Cười</span>
+        </div>
+        <div class="emotion-chip" data-key="surprise">
+          <img src="/memes/surprise.jpg" alt="surprise" />
+          <span>Ngạc nhiên</span>
+        </div>
+        <div class="emotion-chip" data-key="angry">
+          <img src="/memes/angry.jpg" alt="angry" />
+          <span>Tức giận</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BÊN CAMERA -->
+    <section class="panel camera-panel">
+      <div class="panel-header">
+        <div class="panel-title">Camera</div>
+        <span class="panel-subtitle" id="faceStatus">Chưa bật camera</span>
+      </div>
+      <div class="stage">
+        <div class="camera-wrapper">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="hint-banner hidden" id="hintBanner">
+            Giữ mặt bình thường, sau đó nhấn phím C hoặc nút "Hiệu chỉnh"
+          </div>
+          <div class="camera-placeholder" id="cameraPlaceholder">
+            <p id="placeholderText">Bấm nút bên dưới để bật webcam và bắt đầu nhận diện biểu cảm.</p>
+            <button type="button" class="primary" id="startCameraInlineBtn">Bật camera</button>
+          </div>
+        </div>
+      </div>
+      <div class="debug-bar" id="debugBar">
+        <div class="debug-metrics">
+          <span>open=<strong id="dbgOpen">--</strong></span>
+          <span>width=<strong id="dbgWidth">--</strong></span>
+          <span>brow=<strong id="dbgBrow">--</strong></span>
+        </div>
+        <div class="debug-metrics">
+          <span>base_w=<strong id="dbgBaseW">--</strong></span>
+          <span>base_b=<strong id="dbgBaseB">--</strong></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <button type="button" id="toggleCameraBtn" class="primary">Bật camera</button>
+    <button type="button" id="calibrateBtn" disabled>Hiệu chỉnh <span class="kbd">C</span></button>
+    <button type="button" id="resetBtn" disabled>Đặt lại <span class="kbd">R</span></button>
+    <button type="button" id="smoothBtn" class="toggle-on">Làm mượt: Bật</button>
+    <button type="button" id="debugBtn" class="toggle-on">Debug: Bật</button>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const EMOTION_META = {
+      normal: { label: "Bình thường", meme: "/memes/normal.jpg", color: "#00e5a8" },
+      smile: { label: "Cười", meme: "/memes/smile.jpg", color: "#fbbf24" },
+      surprise: { label: "Ngạc nhiên", meme: "/memes/surprise.jpg", color: "#38bdf8" },
+      angry: { label: "Tức giận", meme: "/memes/angry.jpg", color: "#ff5c6c" },
+    };
+
+    const splitMain = document.getElementById("splitMain");
+    const resultPanel = document.getElementById("resultPanel");
+    const memeImg = document.getElementById("memeImg");
+    const emotionBadge = document.getElementById("emotionBadge");
+    const emotionChips = Array.from(document.querySelectorAll(".emotion-chip"));
+    const brandDot = document.getElementById("brandDot");
+
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("overlay");
+    const overlayCtx = overlay.getContext("2d");
+    const cameraPlaceholder = document.getElementById("cameraPlaceholder");
+    const placeholderText = document.getElementById("placeholderText");
+    const hintBanner = document.getElementById("hintBanner");
+    const faceStatus = document.getElementById("faceStatus");
+
+    const fpsBadge = document.getElementById("fpsBadge");
+    const calibrationBadge = document.getElementById("calibrationBadge");
+    const statusBadge = document.getElementById("statusBadge");
+    const debugBar = document.getElementById("debugBar");
+
+    const dbgOpen = document.getElementById("dbgOpen");
+    const dbgWidth = document.getElementById("dbgWidth");
+    const dbgBrow = document.getElementById("dbgBrow");
+    const dbgBaseW = document.getElementById("dbgBaseW");
+    const dbgBaseB = document.getElementById("dbgBaseB");
+
+    const startCameraInlineBtn = document.getElementById("startCameraInlineBtn");
+    const toggleCameraBtn = document.getElementById("toggleCameraBtn");
+    const calibrateBtn = document.getElementById("calibrateBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const smoothBtn = document.getElementById("smoothBtn");
+    const debugBtn = document.getElementById("debugBtn");
+    const swapBtn = document.getElementById("swapBtn");
+    const toast = document.getElementById("toast");
+
+    // Offscreen canvas khớp kích thước FRAME_W x FRAME_H ở backend
+    const captureCanvas = document.createElement("canvas");
+    const captureCtx = captureCanvas.getContext("2d");
+
+    let frameW = 600;
+    let frameH = 450;
+    captureCanvas.width = frameW;
+    captureCanvas.height = frameH;
+
+    let stream = null;
+    let isRunning = false;
+    let isAnalyzing = false;
+    let timerId = null;
+
+    let baseWidth = null;
+    let baseBrow = null;
+    let latestFeatures = null;
+
+    let showDebug = true;
+    let smoothingEnabled = true;
+    let emotionHistory = [];
+    const SMOOTH_WINDOW = 3;
+
+    let currentEmotion = "normal";
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+    let toastTimer = null;
+
+    // Preload tất cả ảnh meme để chuyển tức thì
+    Object.values(EMOTION_META).forEach(({ meme }) => {
+      const pre = new Image();
+      pre.src = meme;
+    });
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+    }
+
+    function setServerStatus(text, level = "") {
+      statusBadge.textContent = text;
+      statusBadge.className = "pill" + (level ? " " + level : "");
+    }
+
+    function updateCalibrationUI() {
+      const calibrated = baseWidth !== null && baseBrow !== null;
+      if (calibrated) {
+        calibrationBadge.textContent = "Đã hiệu chỉnh";
+        calibrationBadge.className = "pill ok";
+        dbgBaseW.textContent = baseWidth.toFixed(3);
+        dbgBaseB.textContent = baseBrow.toFixed(3);
+        resetBtn.disabled = false;
+        hintBanner.classList.add("hidden");
+      } else {
+        calibrationBadge.textContent = "Chưa hiệu chỉnh";
+        calibrationBadge.className = "pill warn";
+        dbgBaseW.textContent = "--";
+        dbgBaseB.textContent = "--";
+        resetBtn.disabled = true;
+        if (isRunning) {
+          hintBanner.classList.remove("hidden");
+        } else {
+          hintBanner.classList.add("hidden");
+        }
+      }
+    }
+
+    function applyEmotion(emotion) {
+      const key = EMOTION_META[emotion] ? emotion : "normal";
+      const meta = EMOTION_META[key];
+      if (key !== currentEmotion) {
+        currentEmotion = key;
+        memeImg.src = meta.meme;
+        memeImg.alt = meta.label;
+      }
+      resultPanel.dataset.emotion = key;
+      emotionBadge.textContent = meta.label;
+      brandDot.style.background = meta.color;
+      brandDot.style.boxShadow = `0 0 14px ${meta.color}`;
+
+      emotionChips.forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.key === key);
+      });
+    }
+
+    function pickSmoothedEmotion(rawEmotion) {
+      if (!smoothingEnabled) {
+        emotionHistory = [];
+        return rawEmotion;
+      }
+      emotionHistory.push(rawEmotion);
+      if (emotionHistory.length > SMOOTH_WINDOW) {
+        emotionHistory.shift();
+      }
+      const counts = {};
+      let best = rawEmotion;
+      let bestCount = 0;
+      for (const e of emotionHistory) {
+        counts[e] = (counts[e] || 0) + 1;
+        if (counts[e] >= bestCount) {
+          bestCount = counts[e];
+          best = e;
+        }
+      }
+      return best;
+    }
+
+    function clearOverlay() {
+      overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+    }
+
+    function drawOverlay(bbox, emotion) {
+      const rect = overlay.getBoundingClientRect();
+      const targetW = Math.max(1, Math.round(rect.width));
+      const targetH = Math.max(1, Math.round(rect.height));
+      if (overlay.width !== targetW || overlay.height !== targetH) {
+        overlay.width = targetW;
+        overlay.height = targetH;
+      }
+      clearOverlay();
+
+      if (!bbox || !showDebug) return;
+
+      const x = bbox.x * targetW;
+      const y = bbox.y * targetH;
+      const w = bbox.w * targetW;
+      const h = bbox.h * targetH;
+
+      const color = (EMOTION_META[emotion] || EMOTION_META.normal).color;
+      overlayCtx.strokeStyle = color;
+      overlayCtx.lineWidth = 3;
+      overlayCtx.strokeRect(x, y, w, h);
+
+      const label = `Emotion: ${emotion}`;
+      overlayCtx.font = "600 14px -apple-system, BlinkMacSystemFont, sans-serif";
+      const textW = overlayCtx.measureText(label).width;
+      const labelY = Math.max(24, y - 8);
+      overlayCtx.fillStyle = "rgba(11, 14, 20, 0.78)";
+      overlayCtx.fillRect(x, labelY - 18, textW + 14, 24);
+      overlayCtx.fillStyle = color;
+      overlayCtx.fillText(label, x + 7, labelY - 2);
+    }
+
+    function captureMirroredFrameBlob() {
+      return new Promise((resolve) => {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (!vw || !vh) {
+          resolve(null);
+          return;
+        }
+
+        // Crop giữa để giữ đúng tỷ lệ FRAME_W : FRAME_H (4:3)
+        const targetRatio = frameW / frameH;
+        const videoRatio = vw / vh;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (videoRatio > targetRatio) {
+          sw = vh * targetRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / targetRatio;
+          sy = (vh - sh) / 2;
+        }
+
+        captureCtx.save();
+        captureCtx.translate(frameW, 0);
+        captureCtx.scale(-1, 1);
+        captureCtx.drawImage(video, sx, sy, sw, sh, 0, 0, frameW, frameH);
+        captureCtx.restore();
+
+        captureCanvas.toBlob(resolve, "image/jpeg", 0.72);
+      });
+    }
+
+    async function analyzeLoop() {
+      if (!isRunning) return;
+      if (!isAnalyzing && video.readyState >= 2) {
+        isAnalyzing = true;
+        try {
+          const blob = await captureMirroredFrameBlob();
+          if (blob && isRunning) {
+            const headers = { "Content-Type": "image/jpeg" };
+            if (baseWidth !== null && baseBrow !== null) {
+              headers["X-Base-Width"] = String(baseWidth);
+              headers["X-Base-Brow"] = String(baseBrow);
+            }
+
+            const resp = await fetch("/api/analyze", {
+              method: "POST",
+              headers,
+              body: blob,
+            });
+
+            if (!resp.ok) {
+              throw new Error(`HTTP ${resp.status}`);
+            }
+
+            const data = await resp.json();
+            setServerStatus("Server sẵn sàng", "ok");
+
+            if (data.detected && data.features) {
+              latestFeatures = data.features;
+              calibrateBtn.disabled = false;
+              faceStatus.textContent = "Đã phát hiện khuôn mặt";
+
+              const displayEmotion = pickSmoothedEmotion(data.emotion);
+              applyEmotion(displayEmotion);
+              drawOverlay(data.bbox, displayEmotion);
+
+              dbgOpen.textContent = data.features.mouth_open.toFixed(3);
+              dbgWidth.textContent = data.features.mouth_width.toFixed(3);
+              dbgBrow.textContent = data.features.brow_distance.toFixed(3);
+            } else {
+              latestFeatures = null;
+              calibrateBtn.disabled = true;
+              faceStatus.textContent = "Không thấy khuôn mặt";
+              applyEmotion(pickSmoothedEmotion("normal"));
+              clearOverlay();
+              dbgOpen.textContent = "--";
+              dbgWidth.textContent = "--";
+              dbgBrow.textContent = "--";
+            }
+
+            frameCount += 1;
+            const now = performance.now();
+            if (now - lastFpsTime >= 1000) {
+              const fps = (frameCount * 1000) / (now - lastFpsTime);
+              fpsBadge.textContent = `FPS: ${fps.toFixed(1)}`;
+              frameCount = 0;
+              lastFpsTime = now;
+            }
+          }
+        } catch (err) {
+          setServerStatus("Mất kết nối server", "error");
+        } finally {
+          isAnalyzing = false;
+        }
+      }
+
+      if (isRunning) {
+        timerId = setTimeout(analyzeLoop, 45);
+      }
+    }
+
+    async function startCamera() {
+      if (isRunning) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        placeholderText.textContent =
+          "Trình duyệt không hỗ trợ truy cập camera. Hãy mở bằng Chrome/Safari/Edge qua http://127.0.0.1:8000.";
+        cameraPlaceholder.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        placeholderText.textContent = "Đang yêu cầu quyền truy cập camera...";
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: "user",
+          },
+          audio: false,
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        isRunning = true;
+        cameraPlaceholder.classList.add("hidden");
+        toggleCameraBtn.textContent = "Tắt camera";
+        toggleCameraBtn.classList.remove("primary");
+        toggleCameraBtn.classList.add("danger");
+        faceStatus.textContent = "Đang tìm khuôn mặt...";
+        updateCalibrationUI();
+
+        frameCount = 0;
+        lastFpsTime = performance.now();
+        analyzeLoop();
+      } catch (err) {
+        placeholderText.textContent =
+          "Không mở được camera (có thể bị từ chối quyền hoặc đang dùng bởi ứng dụng khác).";
+        cameraPlaceholder.classList.remove("hidden");
+        faceStatus.textContent = "Lỗi camera";
+      }
+    }
+
+    function stopCamera() {
+      isRunning = false;
+      clearTimeout(timerId);
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      latestFeatures = null;
+      calibrateBtn.disabled = true;
+      clearOverlay();
+      cameraPlaceholder.classList.remove("hidden");
+      placeholderText.textContent = "Camera đã tắt. Bấm để bật lại.";
+      toggleCameraBtn.textContent = "Bật camera";
+      toggleCameraBtn.classList.add("primary");
+      toggleCameraBtn.classList.remove("danger");
+      faceStatus.textContent = "Chưa bật camera";
+      fpsBadge.textContent = "FPS: --";
+      hintBanner.classList.add("hidden");
+    }
+
+    function calibrate() {
+      if (!latestFeatures) {
+        showToast("Chưa phát hiện khuôn mặt để hiệu chỉnh");
+        return;
+      }
+      baseWidth = latestFeatures.mouth_width;
+      baseBrow = latestFeatures.brow_distance;
+      emotionHistory = [];
+      updateCalibrationUI();
+      showToast(
+        `Đã hiệu chỉnh: width=${baseWidth.toFixed(3)}, brow=${baseBrow.toFixed(3)}`
+      );
+    }
+
+    function resetCalibration() {
+      baseWidth = null;
+      baseBrow = null;
+      emotionHistory = [];
+      updateCalibrationUI();
+      showToast("Đã đặt lại hiệu chỉnh");
+    }
+
+    async function loadConfig() {
+      try {
+        const resp = await fetch("/api/config");
+        if (!resp.ok) throw new Error("Config error");
+        const cfg = await resp.json();
+        if (cfg.frame_w && cfg.frame_h) {
+          frameW = cfg.frame_w;
+          frameH = cfg.frame_h;
+          captureCanvas.width = frameW;
+          captureCanvas.height = frameH;
+        }
+        if (typeof cfg.show_debug === "boolean") {
+          showDebug = cfg.show_debug;
+          debugBar.classList.toggle("hidden", !showDebug);
+          debugBtn.textContent = `Debug: ${showDebug ? "Bật" : "Tắt"}`;
+          debugBtn.classList.toggle("toggle-on", showDebug);
+        }
+        setServerStatus("Server sẵn sàng", "ok");
+      } catch {
+        setServerStatus("Không kết nối được server", "error");
+      }
+    }
+
+    startCameraInlineBtn.addEventListener("click", startCamera);
+    toggleCameraBtn.addEventListener("click", () => {
+      if (isRunning) stopCamera();
+      else startCamera();
+    });
+    calibrateBtn.addEventListener("click", calibrate);
+    resetBtn.addEventListener("click", resetCalibration);
+
+    smoothBtn.addEventListener("click", () => {
+      smoothingEnabled = !smoothingEnabled;
+      emotionHistory = [];
+      smoothBtn.textContent = `Làm mượt: ${smoothingEnabled ? "Bật" : "Tắt"}`;
+      smoothBtn.classList.toggle("toggle-on", smoothingEnabled);
+    });
+
+    debugBtn.addEventListener("click", () => {
+      showDebug = !showDebug;
+      debugBar.classList.toggle("hidden", !showDebug);
+      debugBtn.textContent = `Debug: ${showDebug ? "Bật" : "Tắt"}`;
+      debugBtn.classList.toggle("toggle-on", showDebug);
+      if (!showDebug) clearOverlay();
+    });
+
+    swapBtn.addEventListener("click", () => {
+      splitMain.classList.toggle("swapped");
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
+      const key = event.key.toLowerCase();
+      if (key === "c") {
+        calibrate();
+      } else if (key === "r" && baseWidth !== null) {
+        resetCalibration();
+      }
+    });
+
+    loadConfig().then(() => {
+      updateCalibrationUI();
+      startCamera();
+    });
+  </script>
+</body>
+</html>

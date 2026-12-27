@@ -26,9 +26,7 @@ meme-director/
 │   ├── smile.jpg
 │   ├── surprise.jpg
 │   └── angry.jpg
-├── pyproject.toml         # Khai báo phiên bản Python và dependencies
-├── uv.lock                # Lockfile (có thể đồng bộ lại bằng `uv lock`)
-└── test.py                # Script thử nghiệm NumPy nhỏ
+└── pyproject.toml         # Khai báo phiên bản Python và dependencies
 ```
 
 ---
@@ -137,4 +135,3 @@ Chỉ cần thay file ảnh cùng tên trong thư mục `memes/` (`normal.jpg`, 
 - **Lỗi `module 'mediapipe' has no attribute 'solutions'`**: đảm bảo đang chạy bằng `.venv312/bin/python` (MediaPipe `0.10.21`), không dùng Python 3.14 / MediaPipe `1.x`.
 - **Trình duyệt không mở được webcam**: kiểm tra quyền Camera cho trình duyệt trong System Settings (macOS), đảm bảo mở bằng `http://127.0.0.1:8000` (hoặc `localhost`) và tắt các ứng dụng khác đang giữ webcam.
 - **PyCharm báo sai interpreter**: đổi **Python Interpreter** sang `.venv312/bin/python` trong phần cài đặt dự án (thay cho interpreter `uv (meme-director)` cũ).
-- **`uv.lock` chưa khớp `pyproject.toml`**: chạy `uv lock` nếu bạn quản lý dự án bằng `uv`.
